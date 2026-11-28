@@ -37,6 +37,9 @@ NEWS_QUERIES = [
     ("cyber", "UPI fraud police alert"),
 ]
 BLOCK = re.compile(r"\b(rape|minor girl|gangrape|murdered|beheaded|suicide)\b", re.I)
+# Keep the feed on-topic and politically neutral.
+RELEVANT = re.compile(r"\bFIRs?\b|e-FIR|zero FIR|BNSS|\bBNS\b|new criminal law|complaint|cyber|fraud|scam|1930|helpline|portal|digital arrest|police station|legal aid", re.I)
+POLITICAL = re.compile(r"\b(BJP|Congress|AAP|TMC|DMK|AIADMK|Shiv Sena|NCP|RJD|JD\(U\)|Samajwadi|BSP|Modi|Gandhi|Kejriwal|Mamata|Adityanath|Owaisi|Thackeray|Pawar|election|elections|poll|polls|MLA|MLAs|MLC|ATR|citizenship)\b", re.I)
 
 
 def fetch(url, timeout=25):
@@ -81,7 +84,7 @@ def news():
                 continue
             if src and title.endswith(" - " + src):
                 title = title[: -(len(src) + 3)]
-            if BLOCK.search(title):
+            if BLOCK.search(title) or POLITICAL.search(title) or not RELEVANT.search(title):
                 continue
             key = re.sub(r"\W+", "", title.lower())[:80]
             if key in seen:
@@ -216,15 +219,19 @@ def link_check(force=False):
     sys.path.insert(0, os.path.join(ROOT, "src"))
     from data import STATES  # noqa: E402
     urls = sorted({u for s in STATES for u in (s["site"], s["portal"]) if u})
-    ok = {}
-    for u in urls:
+    from concurrent.futures import ThreadPoolExecutor
+
+    def check(u):
         try:
             req = urllib.request.Request(u, headers={"User-Agent": UA})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                ok[u] = 200 <= r.status < 400
+            with urllib.request.urlopen(req, timeout=12) as r:
+                return u, 200 <= r.status < 400
         except Exception as e:  # noqa: BLE001
-            ok[u] = False
             print("link", u, e, file=sys.stderr)
+            return u, False
+
+    with ThreadPoolExecutor(max_workers=12) as ex:
+        ok = dict(ex.map(check, urls))
     return {"checked": iso(NOW), "ok": ok}
 
 
