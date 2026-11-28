@@ -1,0 +1,66 @@
+name: Auto-refresh and publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      links:
+        description: "Force the weekly portal link check now"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: refresh-publish
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh news, videos and link checks
+        run: |
+          if [ "${{ github.event.inputs.links }}" = "true" ]; then
+            python scripts/refresh.py --links
+          else
+            python scripts/refresh.py
+          fi
+
+      - name: Commit refreshed data
+        run: |
+          git config user.name "fir-in-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data sitemap.xml
+          if git diff --cached --quiet; then
+            echo "No data changes."
+          else
+            git commit -m "Auto-refresh data $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi
+
+      - name: Mirror main to gh-pages
+        run: git push --force origin HEAD:gh-pages
+
+      - name: Point GitHub Pages at main (best effort)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/pages" -f "source[branch]=main" -f "source[path]=/" || echo "Could not switch the Pages source; it keeps serving gh-pages, which mirrors main."
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" || true
