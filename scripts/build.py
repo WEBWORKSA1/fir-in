@@ -30,7 +30,7 @@ REVIEWED_H = "28 November 2026"
 VER = datetime.date.today().strftime("%Y%m%d")
 ADSENSE = ('<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'
            '?client=ca-pub-6620975821265271" crossorigin="anonymous"></script>')
-TOP_TEXT = "Contact, if you are interested in this website/domain name/Sponsorship/Advertisement/Partnership"
+TOP_TEXT = "Contact, if you are interested in this website/development/Sponsorship/Advertisement/Partnership"
 TOP_LINK = "https://web.works/contact"
 FONTS = ("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900"
          "&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600"
